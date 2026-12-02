@@ -14,6 +14,7 @@ export interface Item {
     capital?: string;
     population?: number;
     language?: string;
+    order?: number; // custom drag-and-drop position (see utils/ordering.ts)
   };
 }
 
@@ -23,6 +24,7 @@ export interface Supermarket extends Omit<Item, 'dynamics'> {
     unit?: string;
     price?: number;
     notes?: string;
+    order?: number; // custom drag-and-drop position (see utils/ordering.ts)
   };
 }
 

@@ -197,6 +197,7 @@ export async function updateSupermarket(supermarket: Supermarket): Promise<Super
       unit: supermarket.dynamics?.unit,
       price: supermarket.dynamics?.price,
       notes: supermarket.dynamics?.notes,
+      order: supermarket.dynamics?.order,
     },
   };
 

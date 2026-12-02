@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -16,9 +16,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { ItemItem } from '../components/ItemItem';
 import { ItemTypeModal } from '../components/ItemTypeModal';
 import { ColorSelectorModal } from '../components/ColorSelectorModal';
+import { ReorderableList, useReorderScroll } from '../components/ReorderableList';
 import { Item, FilterType, ItemColor } from '../types';
 import { fetchItems, createItem, updateItem, deleteItem as apiDeleteItem } from '../api';
 import { useI18n } from '../i18n';
+import { applyOrderChanges, computeReorder, sortByOrder } from '../utils/ordering';
 
 export default function AfazerPage() {
   const { t } = useI18n();
@@ -43,6 +45,40 @@ export default function AfazerPage() {
   const [showColorModal, setShowColorModal] = useState(false);
   const [colorItemId, setColorItemId] = useState<string | null>(null);
   const [colorItemCurrent, setColorItemCurrent] = useState<ItemColor>('BLUE');
+  // Items whose text is being edited can't be dragged
+  const [editingIds, setEditingIds] = useState<Set<string>>(() => new Set());
+  const { scrollAdapter, scrollProps } = useReorderScroll();
+
+  const handleEditingChange = useCallback((id: string, editing: boolean) => {
+    setEditingIds(prev => {
+      const next = new Set(prev);
+      if (editing) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  // `column` is a category list as displayed: open items first, then completed
+  // ones. The list only lets an item move within its own part.
+  const handleReorder = (column: Item[], from: number, to: number) => {
+    const moved = column[from];
+    const part = column.filter(item => item.completed === moved.completed);
+    const offset = column.indexOf(part[0]);
+    const changes = computeReorder(part, from - offset, to - offset);
+    if (changes.length === 0) return;
+
+    const updatedItems = applyOrderChanges(items, changes);
+    setItems(updatedItems);
+    saveItemsToCache(updatedItems);
+
+    const changedIds = new Set(changes.map(change => change.id));
+    Promise.all(updatedItems.filter(item => changedIds.has(item.id)).map(item => updateItem(item)))
+      .catch(() => {
+        Alert.alert(t('common.error'), t('afazer.reorderFailed'));
+        loadItems();
+      });
+  };
+
   // Handler to update color
   const handleUpdateColor = async (id: string, color: ItemColor) => {
     const item = items.find(t => t.id === id);
@@ -280,9 +316,9 @@ export default function AfazerPage() {
     // Only use categories that are valid for visibility toggling
     const categories: Array<'PRIORITY' | 'ON' | 'OFF'> = ['PRIORITY', 'ON', 'OFF'];
     const itemsByCategory = categories.map(category => {
-      // Show both completed and non-completed items, sorted by completion status
-      const filtered = items.filter(item => item.category === category);
-      // Sort so completed items appear at the end
+      // Show both completed and non-completed items in the user's custom order
+      const filtered = sortByOrder(items.filter(item => item.category === category));
+      // Completed items go to the end (the sort is stable, so each part keeps the custom order)
       return filtered.sort((a, b) => (a.completed ? 1 : 0) - (b.completed ? 1 : 0));
     });
 
@@ -354,7 +390,7 @@ export default function AfazerPage() {
         <ScrollView
           style={styles.allCategoriesScrollView}
           contentContainerStyle={styles.allCategoriesContent}
-          scrollEnabled={true}
+          {...scrollProps}
           nestedScrollEnabled={true}
           refreshControl={
             <RefreshControl
@@ -419,21 +455,29 @@ export default function AfazerPage() {
                   
                   {/* Items list */}
                   <View style={[styles.categoryItemsContainer, { display: categoryVisibility[category as 'PRIORITY' | 'ON' | 'OFF'] ? 'flex' : 'none' }]}>
-                    {itemsByCategory[index].map(item => (
-                      <ItemItem
-                        key={item.id}
-                        item={item}
-                        onToggle={toggleItem}
-                        onDelete={deleteItem}
-                        onUpdateCategory={handleUpdateCategory}
-                        onUpdateText={handleUpdateText}
-                        onUpdateColor={() => {
-                          setColorItemId(item.id);
-                          setColorItemCurrent(item.color as ItemColor);
-                          setShowColorModal(true);
-                        }}
-                      />
-                    ))}
+                    <ReorderableList
+                      data={itemsByCategory[index]}
+                      keyExtractor={item => item.id}
+                      getGroup={item => (item.completed ? 'completed' : 'open')}
+                      isDragDisabled={item => editingIds.has(item.id)}
+                      onReorder={(from, to) => handleReorder(itemsByCategory[index], from, to)}
+                      scrollAdapter={scrollAdapter}
+                      renderItem={item => (
+                        <ItemItem
+                          item={item}
+                          onToggle={toggleItem}
+                          onDelete={deleteItem}
+                          onUpdateCategory={handleUpdateCategory}
+                          onUpdateText={handleUpdateText}
+                          onEditingChange={handleEditingChange}
+                          onUpdateColor={() => {
+                            setColorItemId(item.id);
+                            setColorItemCurrent(item.color as ItemColor);
+                            setShowColorModal(true);
+                          }}
+                        />
+                      )}
+                    />
                   </View>
                 </View>
               );

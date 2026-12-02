@@ -5,7 +5,6 @@ import {
   Text,
   TextInput,
   Pressable,
-  FlatList,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +19,8 @@ import { Ionicons } from '@expo/vector-icons';
 // We'll create it after this step
 import { fetchSupermarkets, createSupermarket, updateSupermarket, deleteSupermarket } from '../api';
 import { useI18n } from '../i18n';
+import { ReorderableList, useReorderScroll } from '../components/ReorderableList';
+import { applyOrderChanges, computeReorder, sortByOrder } from '../utils/ordering';
 
 export interface Supermarket {
   id: string;
@@ -34,6 +35,7 @@ export interface Supermarket {
     unit?: string;
     price?: number;
     notes?: string;
+    order?: number; // custom drag-and-drop position (see utils/ordering.ts)
   };
   // Keep these for backward compatibility
   quantity?: number;
@@ -91,10 +93,29 @@ export default function SupermarketPage({ onBack }: SupermarketPageProps) {
   const [editUnit, setEditUnit] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const { scrollAdapter, scrollProps } = useReorderScroll();
 
   useEffect(() => {
     loadSupermarkets();
   }, []);
+
+  const sortedSupermarkets = sortByOrder(supermarkets);
+
+  const handleReorder = (from: number, to: number) => {
+    const changes = computeReorder(sortedSupermarkets, from, to);
+    if (changes.length === 0) return;
+
+    const updated = applyOrderChanges(supermarkets, changes);
+    setSupermarkets(updated);
+    saveSupermarketsToCache(updated);
+
+    const changedIds = new Set(changes.map(change => change.id));
+    Promise.all(updated.filter(s => changedIds.has(s.id)).map(s => updateSupermarket(s)))
+      .catch(() => {
+        Alert.alert(t('common.error'), t('supermarket.reorderFailed'));
+        loadSupermarkets();
+      });
+  };
 
   const loadSupermarkets = async () => {
     try {
@@ -246,6 +267,7 @@ export default function SupermarketPage({ onBack }: SupermarketPageProps) {
                         unit: editUnit || undefined,
                         price: editPrice ? Number(editPrice) : undefined,
                         notes: editNotes || undefined,
+                        order: item.dynamics?.order,
                       },
                     };
                     const apiItem = await updateSupermarket(updatedSupermarket);
@@ -488,15 +510,21 @@ export default function SupermarketPage({ onBack }: SupermarketPageProps) {
           </View>
         </View>
       </Modal>
-      <FlatList
-        data={supermarkets}
-        renderItem={renderSupermarket}
-        keyExtractor={item => item.id}
+      <ScrollView
         style={styles.list}
         showsVerticalScrollIndicator={false}
-        refreshing={refreshing}
-        onRefresh={onRefresh}
-      />
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        {...scrollProps}
+      >
+        <ReorderableList
+          data={sortedSupermarkets}
+          keyExtractor={item => item.id}
+          isDragDisabled={item => item.id === editingId}
+          onReorder={handleReorder}
+          scrollAdapter={scrollAdapter}
+          renderItem={item => renderSupermarket({ item })}
+        />
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -643,7 +671,11 @@ const styles = StyleSheet.create({
     borderColor: '#333',
     // Deprecated shadow* props replaced by boxShadow for web
     ...(Platform.OS === 'web'
-      ? { boxShadow: '0px 2px 4px rgba(0,0,0,0.3)' }
+      ? {
+          boxShadow: '0px 2px 4px rgba(0,0,0,0.3)',
+          // Draggable (see ReorderableList). RN's types only know 'auto' | 'pointer'.
+          ...({ cursor: 'grab' } as object),
+        }
       : {
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 2 },

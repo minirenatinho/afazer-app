@@ -12,20 +12,30 @@ interface ItemItemProps {
   onUpdateCategory: (id: string, category: string) => Promise<void>;
   onUpdateText: (id: string, newText: string) => Promise<void>;
   onUpdateColor: () => void;
+  /** Lets the list turn off drag-to-reorder while the text is being edited. */
+  onEditingChange?: (id: string, editing: boolean) => void;
 }
 
-export const ItemItem: React.FC<ItemItemProps> = ({ 
+export const ItemItem: React.FC<ItemItemProps> = ({
   item,
   onToggle,
   onDelete,
   onUpdateCategory,
   onUpdateText,
   onUpdateColor,
+  onEditingChange,
 }) => {
   const { t } = useI18n();
   const [isCategoryModalVisible, setIsCategoryModalVisible] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(item.text);
+
+  React.useEffect(() => {
+    if (!onEditingChange || !isEditing) return;
+    onEditingChange(item.id, true);
+    return () => onEditingChange(item.id, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditing, item.id]);
 
   // Reset editText if item.text changes (e.g. after update)
   React.useEffect(() => {
@@ -281,7 +291,8 @@ const styles = StyleSheet.create({
       web: {
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
         transition: 'all 0.2s ease',
-        cursor: 'auto',
+        // Draggable (see ReorderableList). RN's types only know 'auto' | 'pointer'.
+        ...({ cursor: 'grab' } as object),
       },
     }),
   },

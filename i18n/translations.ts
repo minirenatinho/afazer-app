@@ -84,6 +84,7 @@ export const translations = {
       updateColorFailed: 'Failed to update item color.',
       deleteFailed: 'Failed to delete item.',
       clearFailed: 'Failed to clear completed items.',
+      reorderFailed: 'Failed to save the new order.',
     },
     supermarket: {
       addPlaceholder: 'Add a new item...',
@@ -105,6 +106,7 @@ export const translations = {
       createFailed: 'Failed to create supermarket item.',
       updateFailed: 'Failed to update item.',
       deleteFailed: 'Failed to delete item.',
+      reorderFailed: 'Failed to save the new order.',
     },
     finances: {
       income: 'Income',
@@ -250,6 +252,7 @@ export const translations = {
       updateColorFailed: 'Não foi possível atualizar a cor do item.',
       deleteFailed: 'Não foi possível excluir o item.',
       clearFailed: 'Não foi possível limpar os itens concluídos.',
+      reorderFailed: 'Não foi possível salvar a nova ordem.',
     },
     supermarket: {
       addPlaceholder: 'Adicionar um novo item...',
@@ -271,6 +274,7 @@ export const translations = {
       createFailed: 'Não foi possível criar o item de supermercado.',
       updateFailed: 'Não foi possível atualizar o item.',
       deleteFailed: 'Não foi possível excluir o item.',
+      reorderFailed: 'Não foi possível salvar a nova ordem.',
     },
     finances: {
       income: 'Receita',
