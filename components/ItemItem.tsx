@@ -44,11 +44,13 @@ export const ItemItem: React.FC<ItemItemProps> = ({
   const getCategoryConfig = (category: Item['category']) => {
     switch (category) {
       case 'PRIORITY':
-        return { icon: 'flag', color: '#ff88b2', label: t('categories.PRIORITY') };
+        return { icon: 'ellipse', color: '#e74c3c', label: t('categories.PRIORITY') };
       case 'ON':
         return { icon: 'play', color: '#3498db', label: t('categories.ON') };
       case 'OFF':
-        return { icon: 'pause', color: '#95a5a680', label: t('categories.OFF') };
+        return { icon: 'pause', color: '#a569bd80', label: t('categories.OFF') };
+      case 'DEPRIORITIZED':
+        return { icon: 'square', color: '#95a5a6', label: t('categories.DEPRIORITIZED') };
       case 'PAY':
         return { icon: 'card', color: '#f1c40f', label: t('categories.PAY') };
       default:

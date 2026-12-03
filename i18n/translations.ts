@@ -45,6 +45,7 @@ export const translations = {
       PRIORITY: 'Priority',
       ON: 'On',
       OFF: 'Off',
+      DEPRIORITIZED: 'Deprioritized',
       PAY: 'Pay',
       ITEM: 'Item',
     },
@@ -52,6 +53,7 @@ export const translations = {
       PRIORITY: 'High priority items that need immediate attention',
       ON: 'Items that are currently in progress',
       OFF: 'Items that are planned but not started',
+      DEPRIORITIZED: 'Items set aside for now, with no priority',
       PAY: 'Items related to payments or bills',
     },
     colors: {
@@ -213,6 +215,7 @@ export const translations = {
       PRIORITY: 'Prioridade',
       ON: 'Ativo',
       OFF: 'Inativo',
+      DEPRIORITIZED: 'Despriorizado',
       PAY: 'Pagar',
       ITEM: 'Item',
     },
@@ -220,6 +223,7 @@ export const translations = {
       PRIORITY: 'Itens de alta prioridade que precisam de atenção imediata',
       ON: 'Itens que estão em andamento',
       OFF: 'Itens planejados mas ainda não iniciados',
+      DEPRIORITIZED: 'Itens deixados de lado por enquanto, sem prioridade',
       PAY: 'Itens relacionados a pagamentos ou contas',
     },
     colors: {

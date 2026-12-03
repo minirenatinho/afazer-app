@@ -18,9 +18,10 @@ interface CategorySelectorModalProps {
 }
 
 const categoryOptions: CategoryOption[] = [
-  { value: 'PRIORITY', icon: 'flag', color: '#e74c3c' },
+  { value: 'PRIORITY', icon: 'ellipse', color: '#e74c3c' },
   { value: 'ON', icon: 'play', color: '#3498db' },
-  { value: 'OFF', icon: 'pause', color: '#95a5a6' },
+  { value: 'OFF', icon: 'pause', color: '#a569bd' },
+  { value: 'DEPRIORITIZED', icon: 'square', color: '#95a5a6' },
 ];
 
 export const CategorySelectorModal: React.FC<CategorySelectorModalProps> = ({

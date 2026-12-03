@@ -17,10 +17,24 @@ import { ItemItem } from '../components/ItemItem';
 import { ItemTypeModal } from '../components/ItemTypeModal';
 import { ColorSelectorModal } from '../components/ColorSelectorModal';
 import { ReorderableList, useReorderScroll } from '../components/ReorderableList';
-import { Item, FilterType, ItemColor } from '../types';
+import { Item, FilterType, ItemColor, AFAZER_CATEGORIES, AfazerCategory } from '../types';
 import { fetchItems, createItem, updateItem, deleteItem as apiDeleteItem } from '../api';
 import { useI18n } from '../i18n';
 import { applyOrderChanges, computeReorder, sortByOrder } from '../utils/ordering';
+
+type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
+// Media-control look: rec / play / pause / stop. `color` tints the column headers and the web input bar's category picker;
+// `dimmed` columns are drawn faded, for the categories you aren't working on.
+const CATEGORY_META: Record<AfazerCategory, { icon: IoniconName; color: string; dimmed: boolean }> = {
+  PRIORITY: { icon: 'ellipse', color: '#e74c3c', dimmed: false },
+  ON: { icon: 'play', color: '#3498db', dimmed: false },
+  OFF: { icon: 'pause', color: '#a569bd', dimmed: true },
+  DEPRIORITIZED: { icon: 'square', color: '#95a5a6', dimmed: true },
+};
+
+// Web: a hidden category keeps a slot this wide (just its icon) in both the header and the columns row.
+const COLLAPSED_COLUMN_WIDTH = 44;
 
 export default function AfazerPage() {
   const { t } = useI18n();
@@ -35,11 +49,16 @@ export default function AfazerPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('ON');
   const [selectedColor, setSelectedColor] = useState<string>('BLUE');
   // State to control visibility of each category column
-  const [categoryVisibility, setCategoryVisibility] = useState({
+  const [categoryVisibility, setCategoryVisibility] = useState<Record<AfazerCategory, boolean>>({
     PRIORITY: true,
     ON: true,
     OFF: false,
+    DEPRIORITIZED: false,
   });
+  // Web: the columns scroll area is narrower than the header by the scrollbar's width, so the
+  // header is padded by the difference to keep each title over its column.
+  const [headerWidth, setHeaderWidth] = useState(0);
+  const [columnsRowWidth, setColumnsRowWidth] = useState(0);
 
   // State for color modal
   const [showColorModal, setShowColorModal] = useState(false);
@@ -161,7 +180,7 @@ export default function AfazerPage() {
     }
   };
 
-  const handleItemTypeSelect = async (category: 'PRIORITY' | 'ON' | 'OFF', color: 'GREEN' | 'PINK' | 'BLUE' | 'BROWN') => {
+  const handleItemTypeSelect = async (category: AfazerCategory, color:'GREEN' | 'PINK' | 'BLUE' | 'BROWN') => {
     const newItem = {
       text: pendingItemText,
       completed: false,
@@ -313,8 +332,7 @@ export default function AfazerPage() {
   );
 
   const renderAllCategoriesView = () => {
-    // Only use categories that are valid for visibility toggling
-    const categories: Array<'PRIORITY' | 'ON' | 'OFF'> = ['PRIORITY', 'ON', 'OFF'];
+    const categories = AFAZER_CATEGORIES;
     const itemsByCategory = categories.map(category => {
       // Show both completed and non-completed items in the user's custom order
       const filtered = sortByOrder(items.filter(item => item.category === category));
@@ -322,61 +340,62 @@ export default function AfazerPage() {
       return filtered.sort((a, b) => (a.completed ? 1 : 0) - (b.completed ? 1 : 0));
     });
 
-    // Calculate visible categories count for web layout
-    const visibleCategories = Platform.OS === 'web' 
-      ? categories.filter(cat => categoryVisibility[cat as 'PRIORITY' | 'ON' | 'OFF']).length 
-      : 1; // For mobile, we'll use full width
-    const columnFlex = Platform.OS === 'web' ? 1 : 1;
+    // Web: every category keeps a slot in both the header and the columns row, sized by the same
+    // rule so they always line up: a visible one takes an equal share, a hidden one only its icon.
+    const columnSlot = (category: AfazerCategory) =>
+      categoryVisibility[category] ? { flex: 1 } : { width: COLLAPSED_COLUMN_WIDTH };
+    const scrollbarInset = headerWidth && columnsRowWidth ? Math.max(0, headerWidth - columnsRowWidth) : 0;
 
     // Handler to toggle visibility of a category column
-    const handleToggleCategoryVisibility = (category: FilterType) => {
+    const handleToggleCategoryVisibility = (category: AfazerCategory) => {
       setCategoryVisibility(prev => ({
         ...prev,
-        [category]: !prev[category as 'PRIORITY' | 'ON' | 'OFF'],
+        [category]: !prev[category],
       }));
     };
 
     // Web-specific header with all category toggles
     const renderWebHeader = () => (
-      <View style={styles.webCategoriesHeader}>
+      <View
+        style={[styles.webCategoriesHeader, { paddingRight: scrollbarInset }]}
+        onLayout={e => setHeaderWidth(e.nativeEvent.layout.width)}
+      >
         {categories.map((category, index) => {
-          const isVisible = categoryVisibility[category as 'PRIORITY' | 'ON' | 'OFF'];
-          const iconName = category === 'PRIORITY' ? 'flag' :
-                         category === 'ON' ? 'play' : 'pause';
-          const iconColor = category === 'PRIORITY' ? '#ff88b2' :
-                          category === 'ON' ? '#3498db' : '#95a5a6';
-          
+          const isVisible = categoryVisibility[category];
+          const iconName = CATEGORY_META[category].icon;
+          const iconColor = CATEGORY_META[category].color;
+
           return (
             <Pressable
               key={category}
+              accessibilityLabel={t(`categories.${category}`)}
               style={({ pressed }) => [
                 styles.webCategoryHeaderItem,
-                { 
+                columnSlot(category),
+                !isVisible && styles.webCategoryHeaderItemCollapsed,
+                {
                   borderBottomWidth: isVisible ? 2 : 1,
                   borderBottomColor: isVisible ? iconColor : '#e9ecef',
-                  opacity: isVisible ? 1 : 0.5,
-                  flex: 1,
-                  ...(pressed && { opacity: 0.7 })
+                  opacity: pressed ? 0.7 : isVisible ? 1 : 0.5,
                 }
               ]}
               onPress={() => handleToggleCategoryVisibility(category)}
             >
               <Ionicons name={iconName} size={16} color={iconColor} />
-              <Text style={[
-                styles.webCategoryHeaderText,
-                { color: iconColor }
-              ]}>
-                {t(`categories.${category}`)}
-              </Text>
-              <Text style={styles.webCategoryHeaderCount}>
-                ({itemsByCategory[index].length})
-              </Text>
-              <Ionicons
-                name={isVisible ? 'eye' : 'eye-off'}
-                size={14}
-                color="#7f8c8d"
-                style={{ marginLeft: 4 }}
-              />
+              {isVisible && (
+                <>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.webCategoryHeaderText, { color: iconColor }]}
+                  >
+                    {t(`categories.${category}`)}
+                  </Text>
+                  <Text style={styles.webCategoryHeaderCount}>
+                    ({itemsByCategory[index].length})
+                  </Text>
+                  <Ionicons name="eye" size={14} color="#7f8c8d" style={{ marginLeft: 4 }} />
+                </>
+              )}
             </Pressable>
           );
         })}
@@ -400,19 +419,30 @@ export default function AfazerPage() {
             />
           }
         >
-          <View style={styles.categoriesRow}>
+          <View
+            style={styles.categoriesRow}
+            onLayout={e => setColumnsRowWidth(e.nativeEvent.layout.width)}
+          >
             {categories.map((category, index) => {
-              if (Platform.OS === 'web' && !categoryVisibility[category as 'PRIORITY' | 'ON' | 'OFF']) {
-                return null; // Skip rendering hidden categories on web
+              if (Platform.OS === 'web' && !categoryVisibility[category]) {
+                // Hidden on web: an empty, icon-wide strip under its header icon; clicking it shows the column again
+                return (
+                  <Pressable
+                    key={category}
+                    accessibilityLabel={t(`categories.${category}`)}
+                    onPress={() => handleToggleCategoryVisibility(category)}
+                    style={[styles.categoryColumn, styles.collapsedCategoryColumn, columnSlot(category)]}
+                  />
+                );
               }
-              
+
               return (
-                <View 
-                  key={category} 
+                <View
+                  key={category}
                   style={[
                     styles.categoryColumn,
-                    { flex: columnFlex },
-                    category === 'OFF' && styles.offCategoryColumn
+                    Platform.OS === 'web' ? columnSlot(category) : { flex: 1 },
+                    CATEGORY_META[category].dimmed && styles.dimmedCategoryColumn
                   ]}
                 >
                                   {/* Category header for mobile */}
@@ -420,33 +450,33 @@ export default function AfazerPage() {
                     <Pressable
                       style={({ pressed }) => [
                         styles.categoryHeader,
-                        category === 'OFF' && styles.offCategoryHeader,
+                        CATEGORY_META[category].dimmed && styles.dimmedCategoryHeader,
                         pressed && { backgroundColor: '#f8f9fa' }
                       ]}
                       onPress={() => handleToggleCategoryVisibility(category)}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <Ionicons
-                          name={category === 'PRIORITY' ? 'flag' : category === 'ON' ? 'play' : 'pause'}
+                          name={CATEGORY_META[category].icon}
                           size={20}
-                          color={category === 'PRIORITY' ? '#ff88b2' : category === 'ON' ? '#3498db' : '#95a5a6'}
+                          color={CATEGORY_META[category].color}
                         />
                         <Text style={[
                           styles.categoryTitle,
-                          category === 'OFF' && styles.offCategoryText,
+                          CATEGORY_META[category].dimmed && styles.dimmedCategoryText,
                           { marginLeft: 12 }
                         ]}>
                           {t(`categories.${category}`)}
                         </Text>
                         <Text style={[
                           styles.categoryCount,
-                          category === 'OFF' && styles.offCategoryText
+                          CATEGORY_META[category].dimmed && styles.dimmedCategoryText
                         ]}>
                           ({itemsByCategory[index].length})
                         </Text>
                       </View>
                       <Ionicons
-                        name={categoryVisibility[category as 'PRIORITY' | 'ON' | 'OFF'] ? 'chevron-up' : 'chevron-down'}
+                        name={categoryVisibility[category] ? 'chevron-up' : 'chevron-down'}
                         size={20}
                         color="#95a5a6"
                       />
@@ -454,7 +484,7 @@ export default function AfazerPage() {
                   )}
                   
                   {/* Items list */}
-                  <View style={[styles.categoryItemsContainer, { display: categoryVisibility[category as 'PRIORITY' | 'ON' | 'OFF'] ? 'flex' : 'none' }]}>
+                  <View style={[styles.categoryItemsContainer, { display: categoryVisibility[category] ? 'flex' : 'none' }]}>
                     <ReorderableList
                       data={itemsByCategory[index]}
                       keyExtractor={item => item.id}
@@ -512,16 +542,11 @@ export default function AfazerPage() {
           <View style={styles.selectionGroup}>
             <Text style={styles.selectionLabel}>{t('afazer.category')}</Text>
             <View style={styles.checkboxGroup}>
-              {['PRIORITY', 'ON', 'OFF'].map((category) => {
+              {AFAZER_CATEGORIES.map((category) => {
                 const isSelected = selectedCategory === category;
-                const iconName =
-                  category === 'PRIORITY' ? 'flag' :
-                  category === 'ON' ? 'play' : 'pause';
-                const iconColor =
-                  isSelected ? 'white' :
-                  category === 'PRIORITY' ? '#e74c3c' :
-                  category === 'ON' ? '#3498db' : '#95a5a6';
-                
+                const iconName = CATEGORY_META[category].icon;
+                const iconColor = isSelected ? 'white' : CATEGORY_META[category].color;
+
                 return (
                   <Pressable
                     key={category}
@@ -794,15 +819,15 @@ const styles = StyleSheet.create({
   },
   // Category selected states
   PRIORITYSelected: {
-    backgroundColor: '#ff88b2',
+    backgroundColor: '#e74c3c',
     transform: [{ scale: 1.15 }],
-    borderColor: '#ff6b9d',
+    borderColor: '#c0392b',
     ...Platform.select({
       web: {
-        boxShadow: '0 4px 12px rgba(255, 136, 178, 0.4)',
+        boxShadow: '0 4px 12px rgba(231, 76, 60, 0.4)',
       },
       ios: {
-        shadowColor: '#ff88b2',
+        shadowColor: '#e74c3c',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.4,
         shadowRadius: 8,
@@ -832,6 +857,25 @@ const styles = StyleSheet.create({
     }),
   },
   OFFSelected: {
+    backgroundColor: '#a569bd',
+    transform: [{ scale: 1.15 }],
+    borderColor: '#8e44ad',
+    ...Platform.select({
+      web: {
+        boxShadow: '0 4px 12px rgba(165, 105, 189, 0.4)',
+      },
+      ios: {
+        shadowColor: '#a569bd',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
+  },
+  DEPRIORITIZEDSelected: {
     backgroundColor: '#95a5a6',
     transform: [{ scale: 1.15 }],
     borderColor: '#7f8c8d',
@@ -962,10 +1006,9 @@ const styles = StyleSheet.create({
     flexDirection: Platform.OS === 'web' ? 'row' : 'column',
     borderBottomWidth: 0,
     backgroundColor: '#252525',
-    paddingHorizontal: Platform.OS === 'web' ? 12 : 0,
+    // No horizontal padding: the cells' margins must match the columns' below
     ...Platform.select({
       web: {
-        flexWrap: 'wrap',
         boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
       },
       ios: {
@@ -991,13 +1034,16 @@ const styles = StyleSheet.create({
     borderRadius: Platform.OS === 'web' ? 8 : 0,
     ...Platform.select({
       web: {
-        minWidth: 160,
         transition: 'all 0.2s ease',
         cursor: 'pointer',
       },
     }),
   },
+  webCategoryHeaderItemCollapsed: {
+    paddingHorizontal: 0,
+  },
   webCategoryHeaderText: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '700',
     marginLeft: 8,
@@ -1108,13 +1154,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.5,
   },
-  offCategoryColumn: {
+  dimmedCategoryColumn: {
     opacity: 0.7,  // Make the entire column more transparent
   },
-  offCategoryHeader: {
+  collapsedCategoryColumn: {
+    paddingHorizontal: 0,
+    opacity: 0.5,
+    ...Platform.select({
+      web: {
+        cursor: 'pointer',
+      },
+    }),
+  },
+  dimmedCategoryHeader: {
     opacity: 0.7,  // Make the header match the column transparency
   },
-  offCategoryText: {
+  dimmedCategoryText: {
     color: '#95a5a6',  // Use a lighter gray for the text
   },
 });

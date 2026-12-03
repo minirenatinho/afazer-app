@@ -55,6 +55,9 @@ export interface Finance extends Omit<Item, 'dynamics'> {
   };
 }
 
-export type FilterType = 'PRIORITY' | 'ON' | 'OFF' | 'PAY' | 'SUPERMARKET' | 'COUNTRY' | 'completed';
-export type ItemCategory = 'PRIORITY' | 'ON' | 'OFF' | 'PAY';
+export type FilterType = 'PRIORITY' | 'ON' | 'OFF' | 'DEPRIORITIZED' | 'PAY' | 'SUPERMARKET' | 'COUNTRY' | 'completed';
+export type ItemCategory = 'PRIORITY' | 'ON' | 'OFF' | 'DEPRIORITIZED' | 'PAY';
+/** The categories shown as columns on the Afazer page, in display order (left to right). */
+export const AFAZER_CATEGORIES = ['PRIORITY', 'ON', 'OFF', 'DEPRIORITIZED'] as const;
+export type AfazerCategory = typeof AFAZER_CATEGORIES[number];
 export type ItemColor = 'BLUE' | 'GREEN' | 'PINK' | 'BROWN';

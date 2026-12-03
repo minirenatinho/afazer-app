@@ -58,7 +58,7 @@ App.tsx (auth gate)
 
 ### Item types and the shared API
 
-All persistent entities (`Item`, `Supermarket`, `Country`) share the same REST endpoint `/items/` differentiated by a `type` field (`"item"`, `"supermarket"`, `"country"`). The `dynamics` field is a flexible JSON object whose shape depends on the type. Types are defined in `types/index.ts`; categories (`PRIORITY`, `ON`, `OFF`, `PAY`) and colors (`BLUE`, `GREEN`, `PINK`, `BROWN`) are string enums there.
+All persistent entities (`Item`, `Supermarket`, `Country`) share the same REST endpoint `/items/` differentiated by a `type` field (`"item"`, `"supermarket"`, `"country"`). The `dynamics` field is a flexible JSON object whose shape depends on the type. Types are defined in `types/index.ts`; categories (`PRIORITY`, `ON`, `OFF`, `DEPRIORITIZED`, `PAY`) and colors (`BLUE`, `GREEN`, `PINK`, `BROWN`) are string enums there.
 
 ### Platform differences
 

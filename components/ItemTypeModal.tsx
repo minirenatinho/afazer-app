@@ -10,11 +10,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
+import { AfazerCategory } from '../types';
 
 interface ItemTypeModalProps {
   visible: boolean;
   onClose: () => void;
-  onSelectType: (type: 'PRIORITY' | 'ON' | 'OFF', color: 'GREEN' | 'PINK' | 'BLUE' | 'BROWN') => void;
+  onSelectType: (type: AfazerCategory, color: 'GREEN' | 'PINK' | 'BLUE' | 'BROWN') => void;
 }
 
 const { width } = Dimensions.get('window');
@@ -25,7 +26,7 @@ export const ItemTypeModal: React.FC<ItemTypeModalProps> = ({
   onSelectType,
 }) => {
   const { t } = useI18n();
-  const [selectedCategory, setSelectedCategory] = useState<'PRIORITY' | 'ON' | 'OFF' | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<AfazerCategory | null>(null);
   const [step, setStep] = useState<'category' | 'color'>('category');
 
   const itemTypes = [
@@ -33,8 +34,8 @@ export const ItemTypeModal: React.FC<ItemTypeModalProps> = ({
       type: 'PRIORITY' as const,
       title: t('categories.PRIORITY'),
       description: t('categoryDescriptions.PRIORITY'),
-      icon: 'flag',
-      color: '#ff88b2',
+      icon: 'ellipse',
+      color: '#e74c3c',
     },
     {
       type: 'ON' as const,
@@ -48,6 +49,13 @@ export const ItemTypeModal: React.FC<ItemTypeModalProps> = ({
       title: t('categories.OFF'),
       description: t('categoryDescriptions.OFF'),
       icon: 'pause',
+      color: '#a569bd',
+    },
+    {
+      type: 'DEPRIORITIZED' as const,
+      title: t('categories.DEPRIORITIZED'),
+      description: t('categoryDescriptions.DEPRIORITIZED'),
+      icon: 'square',
       color: '#95a5a6',
     },
   ];
@@ -79,7 +87,7 @@ export const ItemTypeModal: React.FC<ItemTypeModalProps> = ({
     },
   ];
 
-  const handleCategorySelect = (category: 'PRIORITY' | 'ON' | 'OFF') => {
+  const handleCategorySelect = (category: AfazerCategory) => {
     setSelectedCategory(category);
     setStep('color');
   };
